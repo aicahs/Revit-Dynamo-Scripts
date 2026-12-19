@@ -1,1 +1,34 @@
+import clr
+from sre_constants import IN
+clr.AddReference('RevitServices')
+clr.AddReference('RevitAPI')
+from RevitServices.Persistence import DocumentManager
+from RevitServices.Transactions import TransactionManager
+from Autodesk.Revit.DB import FilteredElementCollector, ViewSheet
+from datetime import datetime
 
+#-------------------------------------------------------------------------------------------------------------------------------------
+#------ATTENTION! IF YOUR PARAMETER IS OTHER THAN "SHEET ISSUE DATE" ----------
+# 1. Create a new code block (double click on the Dynamo workspace)
+# 2. Input your parameter as "your parameter here"; in the code block
+# 3. ADD Python Script node, double click the node and paste this whole script inside it and save.
+# 4. Connect your code block to IN[0]
+# 5. ADD Watch node and pull the OUT from Python Script to the Watch node.
+# 6. Run and it will update your sheet date to the current date
+#--------------------------------------------------------------------------------------------------------------------------------------
+
+param_name = IN[0] if IN[0] else "Sheet Issue Date"
+names = [param_name] if isinstance(param_name, str) else [str(n) for n in param_name if n]
+
+doc = DocumentManager.Instance.CurrentDBDocument
+today = datetime.now().strftime("%d/%m/%Y") 
+
+TransactionManager.Instance.EnsureInTransaction(doc)
+for sheet in FilteredElementCollector(doc).OfClass(ViewSheet):
+    for name in names:
+        p = sheet.LookupParameter(name)
+        if p and not p.IsReadOnly:
+            p.Set(today)
+TransactionManager.Instance.TransactionTaskDone()
+
+OUT = "Done: " + today
